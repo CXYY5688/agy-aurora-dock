@@ -1,0 +1,28 @@
+{
+  "name": "agy-aurora-dock",
+  "displayName": "极光磁吸 · Aurora Dock",
+  "description": "120fps magnetic floating sidebar dock, running composer rainbow flow aura, prism stop orb, and spinning star-orbit + live model badge on running conversations.",
+  "version": "0.3.0",
+  "license": "MIT",
+  "keywords": [
+    "antigravity",
+    "aurora",
+    "magnetic-dock",
+    "cdp",
+    "sidebar",
+    "prism",
+    "ui-enhancement"
+  ],
+  "logo": "assets/logo.svg",
+  "author": {
+    "name": "CXYY5688",
+    "url": "https://github.com/CXYY5688"
+  },
+  "homepage": "https://github.com/CXYY5688/agy-aurora-dock",
+  "repository": "https://github.com/CXYY5688/agy-aurora-dock",
+  "suggestedPrompts": [
+    "Open the Aurora Dock control studio",
+    "Check Aurora Dock live host injection status",
+    "Adjust Aurora Dock magnetic feel or rainbow glow speed"
+  ]
+}
