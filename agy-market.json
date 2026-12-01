@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "pluginRoot": ".",
+  "categories": ["ui-themes", "productivity"],
+  "tags": ["aurora", "magnetic-dock", "cdp", "sidebar", "prism", "ui-enhancement"],
+  "platforms": ["win32", "darwin", "linux"],
+  "preservePaths": []
+}
