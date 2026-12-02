@@ -1,10 +1,10 @@
-// Zero-dependency host visual & physics engine for agy-aurora-dock v0.3.0.
+// Zero-dependency host visual & physics engine for agy-aurora-dock v0.3.1.
 // Self-contained ES2020 browser IIFE injected via Zero-Enable Ephemeral CDP.
 // Exposes window.__agyAuroraDock = { version, shaderVersion, buildVersion, applyConfig, setTheme, updateModels, status, destroy }.
 (function agyAuroraDockMain() {
   'use strict';
 
-  var VERSION = '0.3.0';
+  var VERSION = '0.3.1';
   var W = typeof window !== 'undefined' ? window : null;
   if (!W || !W.document) return { installed: false, reason: 'no-window' };
   try {
@@ -683,14 +683,22 @@
   }
 
   // ------------------------------------------------ Model Resolution Cache
-  var modelCache = Object.create(null); // cid -> { model, rawModel, updatedAt }
+  var modelCache = Object.create(null); // cid -> { model, rawModel, source, turnIdx?, baseTurnIdx?, updatedAt }
+  var sqliteMaxTurnIdx = Object.create(null); // cid -> highest seen SQLite turnIdx
+  var runBaseline = Object.create(null); // cid -> { running: boolean, baseTurnIdx: number }
   try {
     var saved = W.localStorage && W.localStorage.getItem(STORAGE_MODELS_KEY);
     if (saved) {
       var parsed = JSON.parse(saved);
       if (parsed && typeof parsed === 'object') {
         Object.keys(parsed).forEach(function (k) {
-          if (parsed[k] && parsed[k].model) modelCache[k] = parsed[k];
+          if (parsed[k] && parsed[k].model) {
+            modelCache[k] = parsed[k];
+            if (parsed[k].source === 'sqlite' && typeof parsed[k].turnIdx === 'number') {
+              var prevM = typeof sqliteMaxTurnIdx[k] === 'number' ? sqliteMaxTurnIdx[k] : -1;
+              if (parsed[k].turnIdx > prevM) sqliteMaxTurnIdx[k] = parsed[k].turnIdx;
+            }
+          }
         });
       }
     }
@@ -704,12 +712,34 @@
       var entry = mapObj[cid];
       var m = typeof entry === 'string' ? entry : (entry && entry.model);
       var raw = (entry && entry.rawModel) || m;
-      if (m) {
-        if (!modelCache[cid] || modelCache[cid].model !== m || modelCache[cid].source !== src) {
-          modelCache[cid] = { model: m, rawModel: raw, source: src, updatedAt: Date.now() };
-          changed = true;
-        }
+      if (!m) return;
+
+      var incomingTurnIdx = (entry && typeof entry.turnIdx === 'number') ? entry.turnIdx : -1;
+      if (src === 'sqlite' && incomingTurnIdx >= 0) {
+        var prevMax = typeof sqliteMaxTurnIdx[cid] === 'number' ? sqliteMaxTurnIdx[cid] : -1;
+        if (incomingTurnIdx > prevMax) sqliteMaxTurnIdx[cid] = incomingTurnIdx;
       }
+
+      var cur = modelCache[cid];
+      if (src === 'sqlite' && cur && cur.source === 'foreground') {
+        var baseIdx = typeof cur.baseTurnIdx === 'number' ? cur.baseTurnIdx : -1;
+        if (incomingTurnIdx <= baseIdx) return;
+      }
+
+      if (
+        cur &&
+        cur.source === src &&
+        cur.model === m &&
+        (incomingTurnIdx < 0 || cur.turnIdx === incomingTurnIdx)
+      ) {
+        return;
+      }
+
+      var nextEntry = { model: m, rawModel: raw, source: src, updatedAt: Date.now() };
+      if (incomingTurnIdx >= 0) nextEntry.turnIdx = incomingTurnIdx;
+      if (entry && typeof entry.baseTurnIdx === 'number') nextEntry.baseTurnIdx = entry.baseTurnIdx;
+      modelCache[cid] = nextEntry;
+      changed = true;
     });
     if (changed) persistModelCache();
   }
@@ -751,7 +781,7 @@
       var trig = doc.querySelector('[data-testid="model-selector-trigger"]');
       if (trig) {
         var aria = trig.getAttribute('aria-label') || '';
-        var m = aria.match(/(?:当前：|Current:\s*)([^\n.]+)/i);
+        var m = aria.match(/(?:当前：|Current:\s*)([^\n]+?)(?:\.\s+|\.\s*$|\n|$)/i);
         if (m && m[1]) raw = m[1].trim();
         if (!raw) raw = (trig.textContent || '').trim();
       }
@@ -1592,26 +1622,55 @@
   }
 
   function syncSidebarRows() {
-    // 1. Update foreground active model cache (Tier 1; yields only to fresh live sidecar SQLite)
+    // 1. Reconcile active foreground model vs SQLite turnIdx baseline
+    var openRunning = findOpenRunningCascadeIds();
     var activeCid = getActiveConversationId();
-    var fgRawModel = readForegroundModel();
-    var hasLiveSidecar = Boolean(boot.apiOrigin && boot.token);
-    if (activeCid && fgRawModel) {
-      var cleanFg = formatModelName(fgRawModel);
+    var activeIsRunning = Boolean(
+      activeCid && (openRunning[activeCid] || isConversationRunningInSidebar(activeCid)),
+    );
+    if (activeCid) {
+      var knownMaxTurn = typeof sqliteMaxTurnIdx[activeCid] === 'number' ? sqliteMaxTurnIdx[activeCid] : -1;
+      var prevRun = runBaseline[activeCid];
       var existing = modelCache[activeCid];
-      var sqliteFresh = Boolean(
-        hasLiveSidecar &&
-        existing &&
-        existing.source === 'sqlite' &&
-        (Date.now() - (existing.updatedAt || 0) < 15000)
-      );
-      if (cleanFg && !sqliteFresh && (!existing || existing.model !== cleanFg)) {
-        modelCache[activeCid] = { model: cleanFg, rawModel: fgRawModel, source: 'foreground', updatedAt: Date.now() };
-        persistModelCache();
+      if (activeIsRunning) {
+        if (!prevRun || !prevRun.running) {
+          var initBase = (existing && existing.source === 'foreground' && typeof existing.baseTurnIdx === 'number')
+            ? existing.baseTurnIdx
+            : knownMaxTurn;
+          runBaseline[activeCid] = { running: true, baseTurnIdx: initBase };
+        }
+      } else {
+        runBaseline[activeCid] = { running: false, baseTurnIdx: knownMaxTurn };
+      }
+
+      var fgRawModel = readForegroundModel();
+      if (fgRawModel) {
+        var cleanFg = formatModelName(fgRawModel);
+        var baseTurn = (runBaseline[activeCid] && typeof runBaseline[activeCid].baseTurnIdx === 'number')
+          ? runBaseline[activeCid].baseTurnIdx
+          : knownMaxTurn;
+        var sqliteConfirmedForCurrentRun = Boolean(
+          activeIsRunning &&
+          existing &&
+          existing.source === 'sqlite' &&
+          typeof existing.turnIdx === 'number' &&
+          existing.turnIdx > baseTurn,
+        );
+        if (cleanFg && !sqliteConfirmedForCurrentRun) {
+          if (!existing || existing.model !== cleanFg || (!activeIsRunning && existing.source !== 'foreground')) {
+            modelCache[activeCid] = {
+              model: cleanFg,
+              rawModel: fgRawModel,
+              source: 'foreground',
+              baseTurnIdx: baseTurn,
+              updatedAt: Date.now(),
+            };
+            persistModelCache();
+          }
+        }
       }
     }
 
-    var openRunning = findOpenRunningCascadeIds();
     var runningIds = [];
     var rowsChanged = false;
 

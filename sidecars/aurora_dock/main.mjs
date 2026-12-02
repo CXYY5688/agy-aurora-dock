@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Sidecar HTTP Server & Auto-Injector for agy-aurora-dock v0.3.0.
+// Sidecar HTTP Server & Auto-Injector for agy-aurora-dock v0.3.1.
 // Zero external dependencies; uses Node.js built-ins only.
 
 import { randomBytes, timingSafeEqual } from 'node:crypto';
@@ -18,7 +18,7 @@ import {
 } from './cdp-bridge.mjs';
 import { readAllRecentModels, readModelsForConversations } from './model-reader.mjs';
 
-export const PLUGIN_VERSION = '0.3.0';
+export const PLUGIN_VERSION = '0.3.1';
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const PLUGIN_ROOT = resolve(__dirname, '..', '..');
 const HOST_SCRIPT_PATH = join(__dirname, 'host-inject.js');

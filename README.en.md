@@ -2,7 +2,7 @@
 
 <img src="assets/logo.svg" alt="Aurora Dock Logo" width="84" />
 
-# Aurora Dock · 极光磁吸 (`agy-aurora-dock`) · `v0.3.0`
+# Aurora Dock · 极光磁吸 (`agy-aurora-dock`) · `v0.3.1`
 
 **Zero-Enable Ephemeral CDP UI Enhancement Plugin for Google Antigravity**
 
@@ -58,6 +58,18 @@ node cli.mjs inject            # Inject into all active Antigravity workbench wi
 node cli.mjs strip             # Cleanly strip all injected visuals
 node cli.mjs reset             # Restore default configuration and re-inject
 ```
+
+---
+
+## 📝 Changelog
+
+### `v0.3.1`
+- **Fixed stale sidebar model badge & decimal version truncation**:
+  - Added `turnIdx`-baseline arbitration between the foreground model selector and SQLite `gen_metadata`, preventing stale previous-turn rows from overwriting a newly switched model before the new turn persists.
+  - Fixed `readForegroundModel()` `aria-label` parsing so dotted version names (`Claude Sonnet 5.5 Medium`, `Gemini 3.1 Pro High`) are no longer truncated at `.`.
+
+### `v0.3.0`
+- Added `cli.mjs doctor` / `reset` with `--json`, live optical preview strip and mounted window counters in `studio.html`, and full AGY Market metadata.
 
 ---
 

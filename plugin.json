@@ -2,7 +2,7 @@
   "name": "agy-aurora-dock",
   "displayName": "极光磁吸 · Aurora Dock",
   "description": "120fps magnetic floating sidebar dock, running composer rainbow flow aura, prism stop orb, and spinning star-orbit + live model badge on running conversations.",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "license": "MIT",
   "keywords": [
     "antigravity",

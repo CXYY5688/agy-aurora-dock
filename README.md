@@ -2,7 +2,7 @@
 
 <img src="assets/logo.svg" alt="Aurora Dock Logo" width="84" />
 
-# 极光磁吸 · Aurora Dock (`agy-aurora-dock`) · `v0.3.0`
+# 极光磁吸 · Aurora Dock (`agy-aurora-dock`) · `v0.3.1`
 
 **Zero-Enable Ephemeral CDP 驱动的 Google Antigravity 桌面级灵动视觉增强插件**
 
@@ -108,6 +108,11 @@ agy-aurora-dock/
 ---
 
 ## 📝 更新日志
+
+### `v0.3.1`
+- **修复切换模型后侧边栏模型角标显示滞后与小数版本号截断**：
+  - 引入基于 SQLite `turnIdx` 基线对比的优先级仲裁，切换前台模型后在新回合尚未落库前不再被上一轮的 `gen_metadata` 覆盖，待新回合真实写入更高 `turnIdx` 后再无缝交接给 SQLite。
+  - 修复 `readForegroundModel()` 解析 `aria-label` 时在第一个 `.` 处截断的问题，完整保留 `Claude Sonnet 5.5 (Medium)`、`Gemini 3.1 Pro (High)` 等含小数点的模型名。
 
 ### `v0.3.0`
 - **新增 `cli.mjs doctor` / `reset` 与 `--json` 输出**：一键排查 Node.js 版本、`DevToolsActivePort`、CDP 窗口、配置与 SQLite 会话目录。
